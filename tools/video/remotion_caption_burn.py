@@ -401,7 +401,7 @@ class RemotionCaptionBurn(BaseTool):
                 "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
                 "Outline=3,Shadow=2,Alignment=2,MarginV=100'"
             ),
-            "-c:v", "h264_qsv", "-preset", "fast", "-crf", "18",
+            "-c:v", "h264_vaapi", "-preset", "fast", "-crf", "18",
             "-pix_fmt", "yuv420p",
             "-c:a", "copy",
             output_path,

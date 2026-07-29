@@ -108,7 +108,7 @@ class AutoReframe(BaseTool):
                 "default": 5,
                 "description": "Face detection sample rate (only used if no face_tracking_json)",
             },
-            "codec": {"type": "string", "default": "h264_qsv"},
+            "codec": {"type": "string", "default": "h264_vaapi"},
             "crf": {"type": "integer", "default": 18},
         },
     }
@@ -180,7 +180,7 @@ class AutoReframe(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Render via FFmpeg
-        codec = inputs.get("codec", "h264_qsv")
+        codec = inputs.get("codec", "h264_vaapi")
         crf = inputs.get("crf", 18)
 
         if method == "face_tracked" and isinstance(crop_x, list):

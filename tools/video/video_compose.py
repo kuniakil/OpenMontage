@@ -186,7 +186,7 @@ class VideoCompose(BaseTool):
                     "two_pass_encode": {"type": "boolean", "default": False},
                 },
             },
-            "codec": {"type": "string", "default": "h264_qsv"},
+            "codec": {"type": "string", "default": "h264_vaapi"},
             "crf": {"type": "integer", "default": 23},
             "preset": {"type": "string", "default": "fast"},
             "remotion_timeout_ms": {
@@ -402,7 +402,7 @@ class VideoCompose(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         audio_path = inputs.get("audio_path")
         subtitle_path = inputs.get("subtitle_path")
-        codec = inputs.get("codec", "h264_qsv")
+        codec = inputs.get("codec", "h264_vaapi")
         crf = inputs.get("crf", 23)
         preset = inputs.get("preset", "fast")
         profile_name = inputs.get("profile")
@@ -494,7 +494,7 @@ class VideoCompose(BaseTool):
                     # cuts because it snaps to keyframes. With sparse GOPs (common
                     # in Pexels / AI-generated clips), stream-copy can produce
                     # segments significantly longer than `duration`, breaking the
-                    # target timeline. Re-encoding with h264_qsv/AAC is slower but
+                    # target timeline. Re-encoding with h264_vaapi/AAC is slower but
                     # gives exact cut boundaries. Same resolution in → same
                     # resolution out, so same-res inputs concat cleanly.
                     cmd = [
@@ -2410,7 +2410,7 @@ class VideoCompose(BaseTool):
         style = inputs.get("subtitle_style", {})
         ass_style = self._build_subtitle_style(style)
         sub_escaped = str(subtitle_path.resolve()).replace("\\", "/").replace(":", "\\:")
-        codec = inputs.get("codec", "h264_qsv")
+        codec = inputs.get("codec", "h264_vaapi")
         crf = inputs.get("crf", 23)
 
         cmd = [
@@ -2438,7 +2438,7 @@ class VideoCompose(BaseTool):
         input_path = Path(inputs["input_path"])
         overlays = inputs.get("overlays", [])
         output_path = Path(inputs.get("output_path", str(input_path.with_stem(f"{input_path.stem}_overlay"))))
-        codec = inputs.get("codec", "h264_qsv")
+        codec = inputs.get("codec", "h264_vaapi")
         crf = inputs.get("crf", 23)
 
         if not input_path.exists():
@@ -2507,7 +2507,7 @@ class VideoCompose(BaseTool):
         """Re-encode video with a specific profile/codec settings."""
         input_path = Path(inputs["input_path"])
         output_path = Path(inputs.get("output_path", str(input_path.with_stem(f"{input_path.stem}_encoded"))))
-        codec = inputs.get("codec", "h264_qsv")
+        codec = inputs.get("codec", "h264_vaapi")
         crf = inputs.get("crf", 23)
         preset = inputs.get("preset", "fast")
         profile_name = inputs.get("profile")

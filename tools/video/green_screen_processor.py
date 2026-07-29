@@ -597,7 +597,7 @@ class GreenScreenProcessor(BaseTool):
             "-framerate", str(fps),
             "-i", str(frames_dir / "frame_%06d.png"),
             "-vf", f"scale={width}:{height}:flags=lanczos",
-            "-c:v", "h264_qsv",
+            "-c:v", "h264_vaapi",
             "-crf", "18",
             "-preset", "fast",
             "-pix_fmt", "yuv420p",

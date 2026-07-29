@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# scripts/patch_libx264_to_qsv.sh
+# scripts/patch_libx264_to_vaapi.sh
 #
-# 把 OpenMontage 內 13 處 libx264 hardcode 改成 h264_qsv,
-# 並把 codec preset "medium" 改成 "fast" (h264_qsv preset 子集甜蜜點)。
+# 把 OpenMontage 內 13 處 libx264 hardcode 改成 h264_vaapi,
+# 並把 codec preset "medium" 改成 "fast" (h264_vaapi preset 子集甜蜜點)。
 #
 # 對應計畫文件: docs/openmontage-openvino-deployment.md (section 2)
 #
 # 使用方式:
-#   bash scripts/patch_libx264_to_qsv.sh            # 套用 patch
-#   bash scripts/patch_libx264_to_qsv.sh --check    # 只檢查不修改
-#   bash scripts/patch_libx264_to_qsv.sh --revert   # 從 .bak 還原
+#   bash scripts/patch_libx264_to_vaapi.sh            # 套用 patch
+#   bash scripts/patch_libx264_to_vaapi.sh --check    # 只檢查不修改
+#   bash scripts/patch_libx264_to_vaapi.sh --revert   # 從 .bak 還原
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -70,18 +70,24 @@ if [[ $CHECK_ONLY -eq 1 ]]; then
   exit 0
 fi
 
-echo "==> Applying libx264 → h264_qsv patch"
+echo "==> Applying libx264 → h264_vaapi patch"
 for f in "${TARGETS[@]}"; do
   if [[ ! -f "$f" ]]; then
     echo "WARN: $f not found, skipping"
     continue
   fi
   cp "$f" "${f}.bak"
-  sed -i \
-    -e 's/libx264/h264_qsv/g' \
+  sed -i.bak \
+    -e 's/libx264/h264_vaapi/g' \
     -e 's/"medium"/"fast"/g' \
     -e "s/'medium'/'fast'/g" \
     "$f"
+  # sed -i.bak 在 BSD/GNU 上行為略不同;確保 ${f}.bak 是乾淨的原檔 backup
+  if [[ -f "${f}.bak.bak" ]]; then
+    rm "${f}.bak.bak"
+  elif [[ -f "${f}.bak" ]] && diff -q "$f" "${f}.bak" >/dev/null 2>&1; then
+    rm "${f}.bak"
+  fi
   echo "  patched: $f"
 done
 
@@ -91,4 +97,4 @@ git --no-pager diff --stat -- . $(printf ':(exclude)%s\n' "${TARGETS[@]/%/.bak}"
   git --no-pager diff --stat "${TARGETS[@]}"
 
 echo ""
-echo "✅ Patch applied. To revert: bash scripts/patch_libx264_to_qsv.sh --revert"
+echo "✅ Patch applied. To revert: bash scripts/patch_libx264_to_vaapi.sh --revert"

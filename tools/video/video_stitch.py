@@ -96,7 +96,7 @@ class VideoStitch(BaseTool):
                 "type": "integer",
                 "description": "Target FPS for normalization",
             },
-            "codec": {"type": "string", "default": "h264_qsv"},
+            "codec": {"type": "string", "default": "h264_vaapi"},
             "crf": {"type": "integer", "default": 23},
             "preset": {"type": "string", "default": "fast"},
             "profile": {
@@ -433,7 +433,7 @@ class VideoStitch(BaseTool):
         width = target_w or ref.get("width", 1920)
         height = target_h or ref.get("height", 1080)
         fps = target_fps or ref.get("fps", 30)
-        video_codec = inputs.get("codec", "h264_qsv")
+        video_codec = inputs.get("codec", "h264_vaapi")
         audio_codec = "aac"
 
         return (width, height, int(fps), video_codec, audio_codec)
@@ -494,7 +494,7 @@ class VideoStitch(BaseTool):
         transition = inputs.get("transition", "cut")
         transition_dur = inputs.get("transition_duration", 0.5)
         auto_normalize = inputs.get("auto_normalize", False)
-        codec = inputs.get("codec", "h264_qsv")
+        codec = inputs.get("codec", "h264_vaapi")
         crf = inputs.get("crf", 23)
         preset = inputs.get("preset", "fast")
 
@@ -795,7 +795,7 @@ class VideoStitch(BaseTool):
 
         output_path = Path(inputs.get("output_path", "spatial_output.mp4"))
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        codec = inputs.get("codec", "h264_qsv")
+        codec = inputs.get("codec", "h264_vaapi")
         crf = inputs.get("crf", 23)
 
         # Verify all clips exist

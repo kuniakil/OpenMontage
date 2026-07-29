@@ -2,7 +2,7 @@
 FROM ubuntu:22.04 AS base
 ARG DEBIAN_FRONTEND=noninteractive
 
-# 安裝 Python 3.11 + Node 22 + FFmpeg (含 QSV) + Intel VA-API driver
+# 安裝 Python 3.11 + Node 22 + FFmpeg (含 VAAPI) + Intel VA-API driver
 RUN apt-get update && apt-get install -y --no-install-recommends \
     software-properties-common gnupg ca-certificates wget curl && \
     add-apt-repository -y ppa:deadsnakes/ppa && \

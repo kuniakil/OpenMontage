@@ -1,4 +1,4 @@
-# OpenMontage K3s Deployment for Intel N100 with QSV hardware encoding
+# OpenMontage K3s Deployment for Intel N100 with VAAPI hardware encoding
 # 對應計畫文件: docs/openmontage-openvino-deployment.md
 #
 # 環境假設(以 ~/kubernetes 為基準):
@@ -59,7 +59,7 @@ spec:
     spec:
       containers:
         - name: openmontage
-          image: ghcr.io/kuniakil/openmontage:n100-qsv
+          image: ghcr.io/kuniakil/openmontage:n100-vaapi
           imagePullPolicy: IfNotPresent
           # privileged 才能存取 /dev/dri/renderD128 (K3s cgroup device allowlist 預設不允許)
           securityContext:
@@ -84,7 +84,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
-            # 掛載 host GPU device,給 h264_qsv encoder 使用
+            # 掛載 host GPU device,給 h264_vaapi encoder 使用
             - name: dri
               mountPath: /dev/dri
           livenessProbe:
