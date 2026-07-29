@@ -61,6 +61,10 @@ spec:
         - name: openmontage
           image: ghcr.io/kuniakil/openmontage:n100-qsv
           imagePullPolicy: IfNotPresent
+          # privileged 才能存取 /dev/dri/renderD128 (K3s cgroup device allowlist 預設不允許)
+          securityContext:
+            privileged: true
+            runAsUser: 0
           ports:
             - containerPort: 4750
               name: backlot
