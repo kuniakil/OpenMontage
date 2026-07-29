@@ -53,13 +53,25 @@ def _edit_decisions(src: Path, metadata: dict | None = None) -> dict:
     return ed
 
 
+def _ci_safe_codec() -> str:
+    """Return a codec that works in any CI environment.
+
+    Tests are pure composition/dimension checks; they don't validate QSV.
+    GitHub-hosted runners have no Intel GPU, so h264_qsv fails with
+    "Error creating a MFX session: -9". Force libx264 to keep tests portable
+    while production code keeps the QSV default (override via input).
+    """
+    return "libx264"
+
+
 def test_compose_default_is_landscape_hd(tmp_path):
     """No profile / no target → unchanged 1920x1080 default (backward compatible)."""
     src = tmp_path / "in.mp4"
     _make_clip(src)
     out = tmp_path / "out.mp4"
     r = VideoCompose().execute(
-        {"operation": "compose", "edit_decisions": _edit_decisions(src), "output_path": str(out)}
+        {"operation": "compose", "edit_decisions": _edit_decisions(src),
+         "output_path": str(out), "codec": _ci_safe_codec()}
     )
     assert r.success, r.error
     assert _dims(out) == (1920, 1080)
@@ -72,7 +84,7 @@ def test_compose_vertical_profile(tmp_path):
     out = tmp_path / "out.mp4"
     r = VideoCompose().execute(
         {"operation": "compose", "edit_decisions": _edit_decisions(src),
-         "profile": "tiktok", "output_path": str(out)}
+         "profile": "tiktok", "output_path": str(out), "codec": _ci_safe_codec()}
     )
     assert r.success, r.error
     assert _dims(out) == (1080, 1920)
@@ -85,7 +97,8 @@ def test_compose_target_override_cover(tmp_path):
     out = tmp_path / "out.mp4"
     ed = _edit_decisions(src, metadata={"compose_target": {"width": 720, "height": 1280, "fit": "cover"}})
     r = VideoCompose().execute(
-        {"operation": "compose", "edit_decisions": ed, "output_path": str(out)}
+        {"operation": "compose", "edit_decisions": ed,
+         "output_path": str(out), "codec": _ci_safe_codec()}
     )
     assert r.success, r.error
     assert _dims(out) == (720, 1280)
