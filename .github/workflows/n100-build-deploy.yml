@@ -1,18 +1,9 @@
 name: Build & Deploy OpenMontage (N100 / QSV)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'Dockerfile'
-      - 'requirements.txt'
-      - 'config.yaml'
-      - 'tools/video/**'
-      - 'scripts/patch_libx264_to_qsv.sh'
-      - 'k8s/n100-deployment.yaml'
-      - '.github/workflows/n100-build-deploy.yml'
-  # 手動觸發:gh workflow run n100-build-deploy.yml
+  # 手動觸發: gh workflow run n100-build-deploy.yml 或在 GitHub UI 點擊 Run workflow
   workflow_dispatch:
+
 
 # 需要 packages: write 才能把 image 推到 GHCR (ghcr.io/<user>/<pkg>)
 permissions:
