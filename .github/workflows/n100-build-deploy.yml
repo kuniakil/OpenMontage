@@ -11,6 +11,11 @@ on:
       - 'scripts/patch_libx264_to_qsv.sh'
       - 'k8s/n100-deployment.yaml'
 
+# 需要 packages: write 才能把 image 推到 GHCR (ghcr.io/<user>/<pkg>)
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build:
     runs-on: ubuntu-22.04
