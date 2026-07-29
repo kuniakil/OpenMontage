@@ -161,7 +161,7 @@ class VideoTrimmer(BaseTool):
             "-i", str(input_path),
             "-filter:v", video_filter,
             "-filter:a", audio_filters,
-            "-c:v", "libx264", "-preset", "fast",
+            "-c:v", "h264_qsv", "-preset", "fast",
             "-c:a", "aac",
             str(output_path),
         ]

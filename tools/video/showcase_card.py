@@ -195,7 +195,7 @@ class ShowcaseCard(BaseTool):
             "ffmpeg", "-y",
             "-i", input_path,
             "-vf", vf,
-            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+            "-c:v", "h264_qsv", "-preset", "fast", "-crf", "18",
             "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k",
             output_path,

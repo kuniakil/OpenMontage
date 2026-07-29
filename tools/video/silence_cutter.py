@@ -88,7 +88,7 @@ class SilenceCutter(BaseTool):
                 "maximum": 100.0,
                 "description": "Speed multiplier for silent segments (only used in speed_up mode)",
             },
-            "codec": {"type": "string", "default": "libx264"},
+            "codec": {"type": "string", "default": "h264_qsv"},
             "crf": {"type": "integer", "default": 18},
         },
     }
@@ -178,7 +178,7 @@ class SilenceCutter(BaseTool):
             inputs.get("output_path", str(input_path.with_stem(f"{input_path.stem}_cut")))
         )
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        codec = inputs.get("codec", "libx264")
+        codec = inputs.get("codec", "h264_qsv")
         crf = inputs.get("crf", 18)
 
         if mode == "speed_up":
