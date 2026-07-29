@@ -393,7 +393,7 @@ class GreenScreenComposite(BaseTool):
             "ffmpeg", "-y",
             "-framerate", str(fps),
             "-i", str(frames_dir / "frame_%06d.png"),
-            "-c:v", "libx264", "-crf", "18", "-preset", "fast",
+            "-c:v", "h264_qsv", "-crf", "18", "-preset", "fast",
             "-pix_fmt", "yuv420p",
             "-vf", f"scale={width}:{height}",
             str(output_path),
