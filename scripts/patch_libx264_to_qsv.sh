@@ -10,8 +10,6 @@
 #   bash scripts/patch_libx264_to_qsv.sh            # 套用 patch
 #   bash scripts/patch_libx264_to_qsv.sh --check    # 只檢查不修改
 #   bash scripts/patch_libx264_to_qsv.sh --revert   # 從 .bak 還原
-#
-# 跨平台:支援 macOS BSD sed 與 Linux GNU sed。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -78,35 +76,19 @@ for f in "${TARGETS[@]}"; do
     echo "WARN: $f not found, skipping"
     continue
   fi
-  # 備份原檔 (若已有 .bak 就不覆蓋,避免 patch --revert 後再跑時蓋掉原檔)
-  if [[ ! -f "${f}.bak" ]]; then
-    cp "$f" "${f}.bak"
-  fi
-  # 跨平台 sed:macOS BSD sed 與 Linux GNU sed 都接受 -i.bak (建立 backup 然後刪除)
-  sed -i.bak \
+  cp "$f" "${f}.bak"
+  sed -i \
     -e 's/libx264/h264_qsv/g' \
     -e 's/"medium"/"fast"/g' \
     -e "s/'medium'/'fast'/g" \
     "$f"
-  # sed -i.bak 會留 sed-style backup (.bak),把乾淨的 backup 換成我們的 .bak
-  if [[ -f "${f}.bak.bak" ]]; then
-    mv "${f}.bak.bak" "${f}.bak"
-  elif [[ -f "${f}.bak" ]]; then
-    # sed -i.bak 在 GNU sed 上可能直接覆蓋 .bak,需檢查
-    if ! diff -q "$f" "${f}.bak" >/dev/null 2>&1; then
-      # .bak 內容比 .f 舊 → 保留 .bak 作為還原用
-      :
-    else
-      # .bak 跟 .f 一樣 → 刪除
-      rm "${f}.bak"
-    fi
-  fi
   echo "  patched: $f"
 done
 
 echo ""
-echo "==> Diff summary:"
-git --no-pager diff --stat "${TARGETS[@]}" 2>/dev/null || true
+echo "==> Diff summary (excluding .bak files):"
+git --no-pager diff --stat -- . $(printf ':(exclude)%s\n' "${TARGETS[@]/%/.bak}") 2>/dev/null || \
+  git --no-pager diff --stat "${TARGETS[@]}"
 
 echo ""
 echo "✅ Patch applied. To revert: bash scripts/patch_libx264_to_qsv.sh --revert"

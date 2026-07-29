@@ -1,0 +1,153 @@
+# OpenMontage K3s Deployment for Intel N100 with QSV hardware encoding
+# 對應計畫文件: docs/openmontage-openvino-deployment.md (section 4)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openmontage
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openmontage-env
+  namespace: openmontage
+data:
+  # 視訊生成走雲端 API (不啟用 local diffusers,N100 跑 diffusion 不實用)
+  VIDEO_GEN_LOCAL_ENABLED: "false"
+  # Backlot 對外 port
+  BACKLOT_PORT: "4750"
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: openmontage-pvc
+  namespace: openmontage
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 50Gi
+  # K3s 預設 storage class
+  storageClassName: local-path
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openmontage
+  namespace: openmontage
+  labels:
+    app: openmontage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: openmontage
+  template:
+    metadata:
+      labels:
+        app: openmontage
+    spec:
+      containers:
+        - name: openmontage
+          image: ghcr.io/kuniakil/openmontage:n100-qsv
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4750
+              name: backlot
+          envFrom:
+            - configMapRef:
+                name: openmontage-env
+          env:
+            # 把 .env 中的 API keys 從 Secret 注入
+            - name: FAL_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmontage-secrets
+                  key: fal-key
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmontage-secrets
+                  key: google-api-key
+            - name: PEXELS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmontage-secrets
+                  key: pexels-api-key
+          resources:
+            requests:
+              cpu: "2"
+              memory: "4Gi"
+            limits:
+              cpu: "4"
+              memory: "6Gi"
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: dri
+              mountPath: /dev/dri
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "curl -sf http://127.0.0.1:4750/api/health || exit 1"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "curl -sf http://127.0.0.1:4750/api/health || exit 1"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: openmontage-pvc
+        # 掛載 host GPU device,給 h264_qsv encoder 使用
+        - name: dri
+          hostPath:
+            path: /dev/dri
+            type: Directory
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openmontage-svc
+  namespace: openmontage
+spec:
+  selector:
+    app: openmontage
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 4750
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openmontage-ingress
+  namespace: openmontage
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    # 允許較大的影片上傳
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: openmontage.n100.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: openmontage-svc
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - openmontage.n100.local
+      secretName: openmontage-tls
