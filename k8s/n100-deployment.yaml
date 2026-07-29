@@ -1,10 +1,31 @@
 # OpenMontage K3s Deployment for Intel N100 with QSV hardware encoding
-# 對應計畫文件: docs/openmontage-openvino-deployment.md (section 4)
+# 對應計畫文件: docs/openmontage-openvino-deployment.md
+#
+# 環境假設(以 ~/kubernetes 為基準):
+# - Ingress: Traefik (gateway namespace), ingressClassName=traefik
+# - TLS: 共用 wildcard cert `wildcard-3pm.lol-tls`,由 cert-manager 透過 Cloudflare DNS-01 簽發
+# - DNS: Cloudflare Tunnel 已 route `*.3pm.lol` 萬用字元,openmontage.3pm.lol 自動可達
+# - Storage: 全叢集禁用 Named Volumes,改用 hostPath 綁 N100 Mac 主機絕對路徑
+# - Secrets: Reflector 從 kube-system/global-secrets-env 鏡像到 openmontage/secrets-env
+
 ---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: openmontage
+
+---
+# Reflector 鏡像目標 Secret (空殼,資料由 Reflector 從
+# kube-system/global-secrets-env 自動填入)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: secrets-env
+  namespace: openmontage
+  annotations:
+    reflector.v1.k8s.emberstack.com/reflects: "kube-system/global-secrets-env"
+type: Opaque
+data: {}
 
 ---
 apiVersion: v1
@@ -17,20 +38,6 @@ data:
   VIDEO_GEN_LOCAL_ENABLED: "false"
   # Backlot 對外 port
   BACKLOT_PORT: "4750"
-
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: openmontage-pvc
-  namespace: openmontage
-spec:
-  accessModes: ["ReadWriteOnce"]
-  resources:
-    requests:
-      storage: 50Gi
-  # K3s 預設 storage class
-  storageClassName: local-path
 
 ---
 apiVersion: apps/v1
@@ -60,23 +67,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: openmontage-env
-          env:
-            # 把 .env 中的 API keys 從 Secret 注入
-            - name: FAL_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: openmontage-secrets
-                  key: fal-key
-            - name: GOOGLE_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: openmontage-secrets
-                  key: google-api-key
-            - name: PEXELS_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: openmontage-secrets
-                  key: pexels-api-key
+            # Reflector 同步進來的 secrets-env 會把所有 API keys 注入容器
+            - secretRef:
+                name: secrets-env
           resources:
             requests:
               cpu: "2"
@@ -87,6 +80,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
+            # 掛載 host GPU device,給 h264_qsv encoder 使用
             - name: dri
               mountPath: /dev/dri
           livenessProbe:
@@ -100,10 +94,12 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 10
       volumes:
+        # N100 主機的 Mac 絕對路徑;要先在主機建好
+        # mkdir -p /Users/mlee/openmontage-data/{input,output}
         - name: data
-          persistentVolumeClaim:
-            claimName: openmontage-pvc
-        # 掛載 host GPU device,給 h264_qsv encoder 使用
+          hostPath:
+            path: /Users/mlee/openmontage-data
+            type: DirectoryOrCreate
         - name: dri
           hostPath:
             path: /dev/dri
@@ -125,19 +121,19 @@ spec:
       targetPort: 4750
 
 ---
+# 使用 Traefik + 共用 wildcard cert
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: openmontage-ingress
   namespace: openmontage
   annotations:
-    cert-manager.io/cluster-issuer: "letsencrypt-prod"
-    # 允許較大的影片上傳
-    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    # Traefik 影片上傳大小上限(原 nginx annotation 改 Traefik)
+    traefik.ingress.kubernetes.io/proxy-body-size: "100m"
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
-    - host: openmontage.n100.local
+    - host: openmontage.3pm.lol
       http:
         paths:
           - path: /
@@ -149,5 +145,6 @@ spec:
                   number: 80
   tls:
     - hosts:
-        - openmontage.n100.local
-      secretName: openmontage-tls
+        - openmontage.3pm.lol
+      # 共用 wildcard cert,不需要自己簽
+      secretName: wildcard-3pm-lol-tls

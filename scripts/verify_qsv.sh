@@ -3,14 +3,25 @@
 #
 # 在 N100 的 K3s 叢集上驗證 OpenMontage 容器確實能用 h264_qsv 硬體編碼。
 # 對應計畫文件: docs/openmontage-openvino-deployment.md (section 6)
+#
+# 使用方式:
+#   bash scripts/verify_qsv.sh                                    # 用預設 KUBECONFIG
+#   KUBECONFIG=~/kubernetes/n100-kubeconfig.yaml bash scripts/verify_qsv.sh
 set -euo pipefail
 
 NS="${NS:-openmontage}"
 LABEL="${LABEL:-app=openmontage}"
 
+# 優先使用 ~/kubernetes/n100-kubeconfig.yaml (環境慣例)
+if [[ -z "${KUBECONFIG:-}" && -f "$HOME/kubernetes/n100-kubeconfig.yaml" ]]; then
+  export KUBECONFIG="$HOME/kubernetes/n100-kubeconfig.yaml"
+fi
+
 POD=$(kubectl -n "$NS" get pod -l "$LABEL" -o jsonpath='{.items[0].metadata.name}')
 if [[ -z "$POD" ]]; then
   echo "ERROR: no pod found with label $LABEL in namespace $NS"
+  echo "  KUBECONFIG=${KUBECONFIG:-(default)}"
+  echo "  Check: kubectl get ns, kubectl get all -n $NS"
   exit 1
 fi
 echo "==> Target pod: $POD (namespace: $NS)"
