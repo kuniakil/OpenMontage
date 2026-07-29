@@ -1,4 +1,4 @@
-name: Build & Deploy OpenMontage (N100 / VAAPI)
+name: Build & Deploy OpenMontage (N100 / QSV)
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
       - 'requirements.txt'
       - 'config.yaml'
       - 'tools/video/**'
-      - 'scripts/patch_libx264_to_vaapi.sh'
+      - 'scripts/patch_libx264_to_qsv.sh'
       - 'k8s/n100-deployment.yaml'
       - '.github/workflows/n100-build-deploy.yml'
   # 手動觸發:gh workflow run n100-build-deploy.yml
@@ -24,6 +24,9 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+
+      - name: Patch codec to QSV
+        run: bash scripts/patch_libx264_to_qsv.sh
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -47,7 +50,7 @@ jobs:
           file: Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kuniakil/openmontage:n100-vaapi
+          tags: ghcr.io/kuniakil/openmontage:n100-qsv
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: false
@@ -75,7 +78,7 @@ jobs:
     runs-on: ubuntu-22.04
     if: github.ref == 'refs/heads/main'
     steps:
-      - name: Verify VAAPI on deployed pod
+      - name: Verify QSV on deployed pod
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.N100_SSH_HOST }}
@@ -84,5 +87,6 @@ jobs:
           script: |
             sudo k3s kubectl -n openmontage exec \
               $(sudo k3s kubectl -n openmontage get pod -l app=openmontage -o jsonpath='{.items[0].metadata.name}') \
-              -- bash -c 'ffmpeg -hide_banner -encoders 2>/dev/null | grep -E "h264_vaapi" && \
+              -- bash -c 'ffmpeg -hide_banner -encoders 2>/dev/null | grep -E "h264_qsv" && \
                           vainfo 2>&1 | grep -E "VAProfile(H264|HEVC)"'
+
